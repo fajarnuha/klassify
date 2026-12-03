@@ -7,7 +7,10 @@ on:
     paths:
       - .github/workflows/maven-central.yml
       - '**/build.gradle.kts'
+      - 'klassify-mediapipe-android/**'
+      - gradle/libs.versions.toml
       - gradle.properties
+      - settings.gradle.kts
   workflow_dispatch:
     inputs:
       version:
@@ -44,21 +47,24 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
 
       - name: Test the libraries
-        run: ./gradlew :klassify-sdk:jvmTest --console=plain
+        run: ./gradlew -PincludeAndroid=true :klassify-sdk:jvmTest :klassify-mediapipe-android:testDebugUnitTest :klassify-mediapipe-android:assembleDebugAndroidTest --console=plain
 
       - name: Verify staged Maven artifacts
         if: github.event_name == 'pull_request'
         run: |
           version=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
           repo="$RUNNER_TEMP/maven-staging"
-          ./gradlew :klassify-sdk:publishToMavenLocal "-Dmaven.repo.local=$repo" --console=plain
-          for artifact in klassify-sdk klassify-sdk-jvm klassify-sdk-macosarm64 klassify-sdk-macosx64 klassify-sdk-linuxx64 klassify-sdk-linuxarm64 klassify-sdk-mingwx64 klassify-sdk-iosarm64 klassify-sdk-iossimulatorarm64 klassify-sdk-iosx64; do
+          ./gradlew -PincludeAndroid=true :klassify-sdk:publishToMavenLocal :klassify-mediapipe-android:publishToMavenLocal "-Dmaven.repo.local=$repo" --console=plain
+          for artifact in klassify-sdk klassify-sdk-jvm klassify-sdk-macosarm64 klassify-sdk-macosx64 klassify-sdk-linuxx64 klassify-sdk-linuxarm64 klassify-sdk-mingwx64 klassify-sdk-iosarm64 klassify-sdk-iossimulatorarm64 klassify-sdk-iosx64 klassify-mediapipe-android; do
             test -s "$repo/com/fajarnuha/klassify/$artifact/$version/$artifact-$version.pom"
             test -s "$repo/com/fajarnuha/klassify/$artifact/$version/$artifact-$version-sources.jar"
             test -s "$repo/com/fajarnuha/klassify/$artifact/$version/$artifact-$version-javadoc.jar"
           done
+          test -s "$repo/com/fajarnuha/klassify/klassify-mediapipe-android/$version/klassify-mediapipe-android-$version.aar"
 
       - name: Publish signed artifacts
         if: github.event_name != 'pull_request'
@@ -75,4 +81,4 @@ jobs:
             echo "::error::Set the four Maven Central and signing secrets before publishing."
             exit 1
           fi
-          ./gradlew publishAndReleaseToMavenCentral --console=plain
+          ./gradlew -PincludeAndroid=true publishAndReleaseToMavenCentral --console=plain

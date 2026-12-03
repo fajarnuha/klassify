@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Clients evaluate the same questions and own their Ktor client, including one passed by the caller. */
+/** Evaluates Klassify questions and owns the resources used by its backend. */
 public interface ClassificationClient {
     public val defaultModel: String
 

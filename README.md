@@ -1,6 +1,6 @@
 # Klassify
 
-Klassify is a Kotlin Multiplatform SDK for classifying text, images, and JSON. It returns typed answers and supports TypeSafe Jev, OpenRouter, OpenAI, and Google Gemini. It uses Ktor and Kotlin coroutines and runs on JVM, macOS, Linux, Windows, and iOS.
+Klassify is a Kotlin Multiplatform SDK for classifying text, images, and JSON. It returns typed answers and supports TypeSafe Jev, OpenRouter, OpenAI, and Google Gemini on JVM, macOS, Linux, Windows, and iOS. An optional Android library runs text and JSON decisions offline with MediaPipe.
 
 ## SDK
 
@@ -49,7 +49,7 @@ suspend fun classifyPet(apiKey: String) {
 
 Klassify uses the property name as the question ID and the enum names as `choice` options. `result[species]` contains the selected value, its confidence, and the probability of each option. Pass a `JsonElement` to `evaluate` to classify structured data.
 
-All four SDK clients implement `ClassificationClient` and return the same typed Noul, Choice, and Score answers.
+The cloud clients implement `ClassificationClient` and return typed Noul, Choice, and Score answers.
 
 | Client | Default model | API |
 | --- | --- | --- |
@@ -80,6 +80,29 @@ suspend fun collarProbability(client: ClassificationClient, photoBytes: ByteArra
 ```
 
 TypeSafe image input is experimental. Its client sends the required opt-in header automatically. [TypeSafe image format and limits](https://docs.typesafe.ai/images)
+
+### Offline Android decisions
+
+Add `google()` and `mavenCentral()` to your dependency repositories. In an Android app or a KMP app's `androidMain` source set, use `com.fajarnuha.klassify:klassify-mediapipe-android` at the matching Klassify SDK version. The library brings in the core SDK as a dependency. Use `compileSdk` 37 or higher and `minSdk` 28 or higher.
+
+The app supplies a local Decision Maker model. Save the [EmbeddingGemma 2 Text 270M model](https://huggingface.co/litert-community/embeddinggemma-2-text-270m-litert-lm) under `src/main/assets` or pass the absolute path to a model file in app storage. Assets are copied to the app cache for the lifetime of the client. For a separately delivered model, the app can pass its local path once it's available. Inference uses the CPU and requires no API key or network access.
+
+```kotlin
+import android.content.Context
+import com.fajarnuha.klassify.mediapipe.MediaPipeClient
+import com.fajarnuha.klassify.noul
+
+val blocked by noul("The user is blocked from opening the app.")
+
+suspend fun blockedProbability(context: Context, review: String): Double =
+    MediaPipeClient(context, "embeddinggemma-2-text-270m.litertlm").use { client ->
+        client.evaluate(review, blocked)[blocked].probability
+    }
+```
+
+Reuse a client for repeated evaluations. It loads the model on the first call and accepts `noul`, `choice`, and `score` questions over text or plain JSON objects and arrays. It rejects image input. To change models, create a new client with a different local model path.
+
+When building Klassify from source, enable the Android module with `-PincludeAndroid=true`. With Android SDK 37 installed, run `./gradlew -PincludeAndroid=true :klassify-mediapipe-android:testDebugUnitTest`. The instrumented smoke test accepts `-e modelFile embeddinggemma-2-text-270m.litertlm` with the model staged in the test app's private `files` directory. It runs a mixed question set and the app-review triage recipe.
 
 ## CLI
 

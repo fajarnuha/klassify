@@ -1,5 +1,15 @@
 import groovy.json.JsonSlurper
 
+buildscript {
+    if (providers.gradleProperty("includeAndroid").orNull == "true") {
+        repositories {
+            google()
+            mavenCentral()
+        }
+        dependencies { classpath(libs.android.gradle.plugin) }
+    }
+}
+
 plugins {
     id("com.vanniktech.maven.publish.base") version "0.37.0" apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
